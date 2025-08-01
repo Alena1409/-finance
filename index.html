@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор взаиморасчетов</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+    <div class="content">
+        <div class="section">
+            <h2>📝 Добавление данных</h2>
+            <div class="tab-buttons">
+                <button class="tab-btn active" onclick="switchTab('service')">Услуга</button>
+                <button class="tab-btn" onclick="switchTab('payment')">Приём ДС</button>
+                <button class="tab-btn" onclick="switchTab('debt')">Оплата долга</button>
+            </div>
+
+            <!-- Форма: Услуга -->
+            <div id="serviceForm">
+                <div class="input-group">
+                    <select id="ownerSelect"><option value="">Владелец</option></select>
+                    <select id="workerSelect"><option value="">Исполнитель</option></select>
+                    <input type="number" id="amountInput" placeholder="Сумма" min="0" step="0.01">
+                    <button class="btn btn-primary" onclick="addService()">➕</button>
+                </div>
+                <div class="extra-fields">
+                    <input type="text" id="parcelIdInput" placeholder="Номер посылки">
+                    <!-- <input type="text" id="descInput" placeholder="Наименование операции"> -->
+                    <select id="descInput" placeholder="Наименование операции" style="height: 42px; padding: 10px;" contenteditable="true">
+                        <option value="">Наименование операции</option>
+                        <option value="трансгран">трансгран</option>
+                        <option value="выдача">выдача</option>
+                        <option value="прием">прием</option>
+                        <option value="межгород">межгород</option>
+                        <option value="складская_обработка">складская_обработка</option>
+                        <option value="упаковка">упаковка</option>
+                        <option value="транзит">транзит</option>
+                        <option value="эквайринг">эквайринг</option>
+                    </select>
+                </div>
+                <div class="contractor-field">
+                    <input type="checkbox" id="hasContractorCheckbox" class="contractor-checkbox" onchange="toggleContractorFields()">
+                    <label for="hasContractorCheckbox">Есть подрядчик для этой услуги</label>
+                </div>
+                <div id="contractorFields" style="display: none; margin-top: 10px;">
+                    <div class="extra-fields">
+                        <input type="text" id="contractorNameInput" placeholder="Название подрядчика">
+                        <input type="number" id="contractorAmountInput" placeholder="Сумма подрядчику" min="0" step="0.01">
+                    </div>
+                </div>
+            </div>
+            <!-- Форма: Приём ДС -->
+            <div id="paymentForm" style="display: none;">
+                <div class="input-group">
+                    <select id="ownerPaymentSelect"><option value="">Владелец</option></select>
+                    <select id="receiverSelect"><option value="">Принял</option></select>
+                    <input type="number" id="paymentAmountInput" placeholder="Сумма" min="0" step="0.01">
+                    <button class="btn btn-primary" onclick="addPayment()">➕</button>
+                </div>
+                <div class="extra-fields">
+                    <input type="text" id="paymentParcelIdInput" placeholder="Номер посылки">
+                    <input type="text" id="paymentDescInput" placeholder="Описание">
+                </div>
+            </div>
+
+            <!-- Форма: Оплата долга -->
+            <div id="debtForm" style="display: none;">
+                <div class="input-group">
+                    <select id="payerSelect"><option value="">Кто платит</option></select>
+                    <select id="payeeSelect"><option value="">Кому платит</option></select>
+                    <input type="number" id="debtAmountInput" placeholder="Сумма" min="0" step="0.01">
+                    <button class="btn btn-primary" onclick="addDebtPayment()">➕</button>
+                </div>
+                <div class="extra-fields">
+                    <input type="text" id="debtParcelIdInput" placeholder="Номер посылки">
+                    <input type="text" id="debtDescInput" placeholder="Описание">
+                </div>
+            </div>
+
+            <div style="margin-top: 15px;">
+                <input type="text" id="newPersonInput" placeholder="Новый участник" style="width: 200px; margin-right: 10px;">
+                <button class="btn btn-primary" onclick="addPerson()">Добавить</button>
+            </div>
+
+            <h3 style="margin-top: 30px; color: #2c3e50;">📊 Введенные данные</h3>
+
+            <div style="margin-top: 15px; display: flex; gap: 10px; align-items: center;">
+                <input type="text" id="filterParcelInput" placeholder="Фильтр по посылке" style="padding: 12px; border: 2px solid #e9ecef; border-radius: 8px; flex: 1;">
+                <button class="btn btn-primary" onclick="filterByParcel()">🔍</button>
+                <button class="btn btn-danger" onclick="clearFilter()">🗑️</button>
+            </div>
+
+            <div style="max-height: 400px; overflow-y: auto;">
+                <table class="data-table" id="dataTable">
+                    <thead>
+                    <tr>
+                        <th>Тип</th>
+                        <th>От/Владелец</th>
+                        <th>Кому/Исполнитель</th>
+                        <th>Сумма</th>
+                        <th>Подрядчик</th>
+                        <th>Сумма подрядчику</th>
+                        <th>Посылка</th>
+                        <th>Описание</th>
+                        <th>Действие</th>
+                    </tr>
+                    </thead>
+                    <tbody id="dataTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Балансы -->
+        <div class="section">
+            <h2>⚖️ Балансы</h2>
+            <div class="summary-cards">
+                <div class="summary-card"><h3>Участников</h3><div class="value" id="participantCount">0</div></div>
+                <div class="summary-card"><h3>Операций</h3><div class="value" id="totalOperations">0</div></div>
+                <div class="summary-card"><h3>Общая сумма</h3><div class="value" id="totalAmount">0₽</div></div>
+            </div>
+            <table class="data-table" id="balanceTable">
+                <thead>
+                <tr>
+                    <th>Участник</th>
+                    <th>Должен отдать</th>
+                    <th>Должен получить</th>
+                    <th>Баланс</th>
+                </tr>
+                </thead>
+                <tbody id="balanceTableBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Заработок за услуги -->
+        <div class="section">
+            <h2>🛠️ Заработок за услуги</h2>
+            <p style="color: #6c757d; margin-bottom: 15px;">Показывает заработок участников за оказанные услуги (где участник является исполнителем, но не владельцем)</p>
+            <table class="data-table" id="serviceEarningsTable">
+                <thead>
+                <tr>
+                    <th>Участник</th>
+                    <th>Количество услуг</th>
+                    <th>Общий заработок</th>
+                </tr>
+                </thead>
+                <tbody id="serviceEarningsBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Чистый заработок по накладным -->
+        <div class="section">
+            <h2>💼 Чистый заработок по накладным</h2>
+            <p style="color: #6c757d; margin-bottom: 15px;">Выручка - расходы на услуги - расходы на подрядчиков для каждого участника</p>
+            <table class="data-table" id="netEarningsTable">
+                <thead>
+                <tr>
+                    <th>Участник</th>
+                    <th>Выручка</th>
+                    <th>Расходы на услуги</th>
+                    <th>Расходы на подрядчиков</th>
+                    <th>Чистый заработок</th>
+                </tr>
+                </thead>
+                <tbody id="netEarningsBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Окончательный доход -->
+        <div class="section">
+            <h2>🎯 Окончательный доход</h2>
+            <p style="color: #6c757d; margin-bottom: 15px;">Итоговый доход с учетом всех доходов и расходов</p>
+            <table class="data-table" id="finalIncomeTable">
+                <thead>
+                <tr>
+                    <th>Участник</th>
+                    <th>Чистый заработок</th>
+                    <th>Заработок за услуги</th>
+                    <th>Окончательный доход</th>
+                </tr>
+                </thead>
+                <tbody id="finalIncomeBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Итоговые переводы -->
+        <div class="section transfers-section">
+            <h2>💰 Итоговые переводы</h2>
+            <div id="transfersList">
+                <div class="empty-state">Добавьте данные для расчёта</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
